@@ -1,0 +1,372 @@
+{
+  "name": "stararm102",
+  "kinematic_param_type": "SVA",
+  "links": [
+    {
+      "id": "base_link",
+      "translation": {
+        "X": 0,
+        "Y": 0,
+        "Z": 28.35
+      },
+      "orientation": {
+        "type": "euler_angles",
+        "value": {
+          "pitch": 0,
+          "roll": 0,
+          "yaw": 0
+        }
+      },
+      "geometry": {
+        "type": "box",
+        "x": 90,
+        "y": 160,
+        "z": 54.4,
+        "r": 0,
+        "l": 0,
+        "translation": {
+          "X": -7.5,
+          "Y": 0,
+          "Z": 27.2
+        },
+        "orientation": {
+          "type": ""
+        },
+        "Label": ""
+      },
+      "parent": "world_to_base"
+    },
+    {
+      "id": "link1",
+      "translation": {
+        "X": 0.1,
+        "Y": 0,
+        "Z": 62.025
+      },
+      "orientation": {
+        "type": "euler_angles",
+        "value": {
+          "pitch": 0,
+          "roll": -1.5707963267949,
+          "yaw": 3.14159265358979
+        }
+      },
+      "geometry": {
+        "type": "box",
+        "x": 44.03,
+        "y": 61.685,
+        "z": 50,
+        "r": 0,
+        "l": 0,
+        "translation": {
+          "X": -0.828,
+          "Y": 0,
+          "Z": 47.35
+        },
+        "orientation": {
+          "type": ""
+        },
+        "Label": ""
+      },
+      "parent": "joint1"
+    },
+    {
+      "id": "link2",
+      "translation": {
+        "X": 120.565,
+        "Y": -10.1,
+        "Z": 26
+      },
+      "orientation": {
+        "type": "euler_angles",
+        "value": {
+          "pitch": 0,
+          "roll": 0,
+          "yaw": -1.5707963267949
+        }
+      },
+      "geometry": {
+        "type": "box",
+        "x": 144.44,
+        "y": 25.5,
+        "z": 60,
+        "r": 0,
+        "l": 0,
+        "translation": {
+          "X": 59.72,
+          "Y": -0.25,
+          "Z": 0
+        },
+        "orientation": {
+          "type": ""
+        },
+        "Label": ""
+      },
+      "parent": "joint2"
+    },
+    {
+      "id": "link3",
+      "translation": {
+        "X": 16.219,
+        "Y": -107.604,
+        "Z": -26
+      },
+      "orientation": {
+        "type": "euler_angles",
+        "value": {
+          "pitch": 0,
+          "roll": 0,
+          "yaw": -1.5707963267949
+        }
+      },
+      "geometry": {
+        "type": "box",
+        "x": 49.215,
+        "y": 131.479,
+        "z": 62,
+        "r": 0,
+        "l": 0,
+        "translation": {
+          "X": 4.112,
+          "Y": -52.19,
+          "Z": -26
+        },
+        "orientation": {
+          "type": ""
+        },
+        "Label": ""
+      },
+      "parent": "joint3"
+    },
+    {
+      "id": "link4",
+      "translation": {
+        "X": 35,
+        "Y": -1.38,
+        "Z": 0
+      },
+      "orientation": {
+        "type": "euler_angles",
+        "value": {
+          "pitch": 0,
+          "roll": -1.57079632679489,
+          "yaw": 0
+        }
+      },
+      "geometry": {
+        "type": "box",
+        "x": 52.5,
+        "y": 36.3,
+        "z": 61.25,
+        "r": 0,
+        "l": 0,
+        "translation": {
+          "X": 17.75,
+          "Y": -0.58,
+          "Z": 0
+        },
+        "orientation": {
+          "type": ""
+        },
+        "Label": ""
+      },
+      "parent": "joint4"
+    },
+    {
+      "id": "link5",
+      "translation": {
+        "X": 151.68,
+        "Y": 0,
+        "Z": 5.225
+      },
+      "orientation": {
+        "type": "euler_angles",
+        "value": {
+          "pitch": 0,
+          "roll": -1.5708,
+          "yaw": -1.5708
+        }
+      },
+      "geometry": {
+        "type": "box",
+        "x": 74.929,
+        "y": 39.4,
+        "z": 88.7,
+        "r": 0,
+        "l": 0,
+        "translation": {
+          "X": 24.535,
+          "Y": 0,
+          "Z": 17.3
+        },
+        "orientation": {
+          "type": ""
+        },
+        "Label": ""
+      },
+      "parent": "joint5"
+    },
+    {
+      "id": "link6",
+      "translation": {
+        "X": 0,
+        "Y": 0,
+        "Z": 0
+      },
+      "orientation": null,
+      "geometry": {
+        "type": "box",
+        "x": 48,
+        "y": 52.6,
+        "z": 33,
+        "r": 0,
+        "l": 0,
+        "translation": {
+          "X": 0,
+          "Y": -0.6,
+          "Z": -76.88
+        },
+        "orientation": {
+          "type": ""
+        },
+        "Label": ""
+      },
+      "parent": "joint6"
+    },
+    {
+      "id": "tool",
+      "translation": {
+        "X": 0,
+        "Y": 0,
+        "Z": 0
+      },
+      "orientation": null,
+      "geometry": {
+        "type": "box",
+        "x": 85.091,
+        "y": 23.726,
+        "z": 59.6,
+        "r": 0,
+        "l": 0,
+        "translation": {
+          "X": 30.576,
+          "Y": 0.137,
+          "Z": 0.1
+        },
+        "orientation": {
+          "type": ""
+        },
+        "Label": ""
+      },
+      "parent": "tool_mount"
+    },
+    {
+      "id": "tool_mount",
+      "translation": {
+        "X": 12.325,
+        "Y": 0,
+        "Z": -73.13
+      },
+      "orientation": {
+        "type": "euler_angles",
+        "value": {
+          "pitch": -1.5708,
+          "roll": 1.5708,
+          "yaw": 0
+        }
+      },
+      "parent": "link6"
+    },
+    {
+      "id": "world_to_base",
+      "translation": {
+        "X": 0,
+        "Y": 0,
+        "Z": 0
+      },
+      "orientation": {
+        "type": "euler_angles",
+        "value": {
+          "pitch": 0,
+          "roll": 0,
+          "yaw": 0
+        }
+      },
+      "parent": "world"
+    }
+  ],
+  "joints": [
+    {
+      "id": "joint1",
+      "type": "revolute",
+      "parent": "base_link",
+      "axis": {
+        "X": 0,
+        "Y": 0,
+        "Z": -1
+      },
+      "max": 130.061,
+      "min": -130.061
+    },
+    {
+      "id": "joint2",
+      "type": "revolute",
+      "parent": "link1",
+      "axis": {
+        "X": 0,
+        "Y": 0,
+        "Z": -1
+      },
+      "max": 179.909,
+      "min": 0
+    },
+    {
+      "id": "joint3",
+      "type": "revolute",
+      "parent": "link2",
+      "axis": {
+        "X": 0,
+        "Y": 0,
+        "Z": -1
+      },
+      "max": 0,
+      "min": -179.909
+    },
+    {
+      "id": "joint4",
+      "type": "revolute",
+      "parent": "link3",
+      "axis": {
+        "X": 0,
+        "Y": 0,
+        "Z": -1
+      },
+      "max": 126.051,
+      "min": -89.954
+    },
+    {
+      "id": "joint5",
+      "type": "revolute",
+      "parent": "link4",
+      "axis": {
+        "X": 0,
+        "Y": 0,
+        "Z": -1
+      },
+      "max": 68.755,
+      "min": -68.755
+    },
+    {
+      "id": "joint6",
+      "type": "revolute",
+      "parent": "link5",
+      "axis": {
+        "X": 0,
+        "Y": 0,
+        "Z": -1
+      },
+      "max": 179.909,
+      "min": -179.909
+    }
+  ]
+}

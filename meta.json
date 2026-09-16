@@ -1,0 +1,34 @@
+{
+  "$schema": "https://dl.viam.dev/module.schema.json",
+  "module_id": "alejandro-dev:fashionstar",
+  "visibility": "public",
+  "url": "https://github.com/viam-devrel/viam-fashionstar-102",
+  "description": "Fashion Star Star Arm 102 (6-DoF UART bus-servo arm): arm component plus a sensor for the handle/gripper servo",
+  "applications": null,
+  "markdown_link": "README.md",
+  "entrypoint": "bin/fashionstar",
+  "first_run": "",
+  "build": {
+    "build": "make module.tar.gz",
+    "setup": "make setup",
+    "path": "module.tar.gz",
+    "arch": [
+      "linux/amd64",
+      "linux/arm64"
+    ]
+  },
+  "models": [
+    {
+      "api": "rdk:component:arm",
+      "model": "alejandro-dev:fashionstar:stararm102",
+      "short_description": "Star Arm 102 arm over the UC-01 serial adapter",
+      "markdown_link": "README.md#arm"
+    },
+    {
+      "api": "rdk:component:sensor",
+      "model": "alejandro-dev:fashionstar:stararm102-handle",
+      "short_description": "Handle (LD) or gripper (FL) servo readings",
+      "markdown_link": "README.md#handle-sensor"
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+# Viam module: Fashion Star Star Arm 102
+
+`alejandro-dev:fashionstar` drives the [Fashion Star Star Arm 102](https://fashionstar.com.hk/wiki/robot-arm/star-arm-102/), a 6-DoF arm whose RA8/RP8/RX8 UART bus servos hang off one half-duplex TTL bus behind the UC-01 USB adapter (a CH340). There is no controller board: the module speaks the servo protocol directly at 1,000,000 baud.
+
+Developed and tested on the **102-LD** (leader arm with a finger-ring handle). **The LD is a passive data-collection arm**: Fashion Star lists it as "collection only, handheld drag" with no hold or hover capability, and on the bench its servos accept position commands, flag them as executing, but never draw motor power or move. Configure it with `read_only: true` and use it for joint reads, the handle, and as a frame-system source. The motion paths in this module (moves, trajectories, Cartesian moves through the motion service, hold) are implemented but **have not been exercised on motorized hardware** (102-FL / 102-HD). See [Variants](#variants).
+
+## Models
+
+| Model | API | Purpose |
+|---|---|---|
+| `alejandro-dev:fashionstar:stararm102` | `rdk:component:arm` | The six joints: joint reads, joint moves, waypoint and streamed trajectories, forward kinematics, Cartesian moves through the motion service, manual (released) mode, telemetry |
+| `alejandro-dev:fashionstar:stararm102-handle` | `rdk:component:sensor` | The seventh servo (handle on LD, gripper on FL): angle, voltage, current, temperature, status |
+
+## Wiring and power
+
+1. Servo power: 12 V into the UC-01 (DC5521 barrel on the LD, XT30 on HD/FL). Without it the USB link enumerates but no servo answers.
+2. USB-C from the UC-01 to the host. On Linux it appears as `/dev/ttyUSB*`; use the stable path `/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0`. Plugging in 12 V can re-enumerate the adapter, so prefer the by-id path.
+3. The viam-server user needs access to the port (`dialout` group on Debian/Ubuntu).
+
+Check the bus without Viam:
+
+```sh
+go run ./cmd/busscan -port /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0
+```
+
+## Arm
+
+### Configuration
+
+```json
+{
+  "serial_path": "/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0"
+}
+```
+
+All attributes:
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `serial_path` | string | required | UC-01 serial device |
+| `baud_rate` | int | `1000000` | Bus speed. Arm servos ship at 1 Mbps; bare servos default to 115200 |
+| `servo_ids` | int[6] | `[0,1,2,3,4,5]` | Joint servos, base to wrist |
+| `handle_servo_id` | int | `6` | Handle/gripper servo; `-1` if none |
+| `speed_deg_per_sec` | float | `45` | Default joint speed for moves (1-360) |
+| `accel_ms` | int | `200` | Servo acceleration and deceleration ramp per move |
+| `max_power_mw` | int | `4000` | Per-servo power cap while moving or holding; `-1` removes the cap |
+| `joint_offsets_deg` | float[6] | zeros | `servo = joint * direction + offset` |
+| `joint_directions` | (1\|-1)[6] | ones | Sign per joint |
+| `joint_limits_deg` | [min,max][6] | URDF limits | Overrides the model's joint limits |
+| `position_tolerance_deg` | float | `1` | A move is done when every joint is this close and idle |
+| `hold_on_start` | bool | `false` | Engage the servos where they are when the module starts. Leave false for a leader arm |
+| `release_on_close` | bool | `true` | Turn torque off when the resource closes |
+| `reset_multi_turn_on_start` | bool | `true` | Re-base any servo reporting more than half a turn from zero |
+| `timeout_ms` | int | `50` | Bus response timeout |
+| `motion` | string | `builtin` | Motion service used for `MoveToPosition` |
+| `read_only` | bool | `false` | Set for the 102-LD: motion methods fail fast with a clear error, `GetProperties` reports no Cartesian or manual-mode support, reads keep working |
+
+### Behaviour
+
+- **Joint positions** come from one synchronized monitor read of all six servos (about 200 Hz on the bench). Joint `i` is servo `servo_ids[i]`; servo zero is the URDF zero, matching Fashion Star's ROS 2 driver.
+- **MoveToJointPositions** clamps to the joint limits, sends one synchronized move whose duration comes from the largest joint travel divided by the speed, and blocks until every joint is within tolerance. Pass `extra: {"wait": false}` to return immediately or `extra: {"speed_deg_per_sec": 20}` to override the speed.
+- **MoveThroughJointPositions / GoToInputs** pace waypoints so the next command goes out when the arm is within a small lookahead of the current one, giving one continuous motion. `MoveOptions` velocity caps are honoured.
+- **MoveThroughJointPositionsStreamed** writes each timed point when it is due; the servo interpolates over the gap to the previous point.
+- **MoveToPosition** delegates to the motion service, which plans with the model returned by `GetKinematics`.
+- **Stop** cancels the running move and holds every joint. **Manual mode** on releases the joints so the arm can be guided by hand; off holds them. Any motion command leaves manual mode. The arm starts in manual mode unless `hold_on_start` is set.
+- Servo faults (stall, over-temperature, over-current, over-power) abort a move and put the joints into hold.
+- **Hold never uses the servo's "stop and hold" mode on an idle servo.** That mode holds the servo's last *target*, which after power-on or hand-guiding is stale (typically 0), so it can snap the arm. Hold and Stop instead command a short move to the current angle.
+- A move whose servos never draw motor power or change angle fails with a "move did not start" error that names the read-only cause.
+
+### Kinematics
+
+`internal/kinematics/stararm102.json` is generated from a 6-DoF cut of Fashion Star's official URDF by `go run ./cmd/genkinematics`: rdk's URDF converter builds the SVA tree and each link gets an axis-aligned bounding box from its STL mesh as collision geometry. The end-effector frame `tool` sits at the handle pivot. Frames: `base_link`, `link1` to `link6`, `tool`; joints `joint1` to `joint6`.
+
+The URDF's joint limits (degrees): joint1 ±130, joint2 0..180, joint3 -180..0, joint4 -90..126, joint5 ±69, joint6 ±180. Fashion Star's spec sheet quotes different ranges for some joints; measure your arm and set `joint_limits_deg` if needed. The servos' own angle-limit registers ship wide open, so the module is the only thing enforcing limits.
+
+### DoCommand
+
+| Command | Arguments | Effect |
+|---|---|---|
+| `{"command": "monitor"}` | | Voltage, current, power, temperature, status and angle per joint, plus the handle |
+| `{"command": "handle"}` | | The handle servo's monitor data |
+| `{"command": "release"}` | | Torque off on all joints (manual mode on) |
+| `{"command": "hold"}` | | Hold all joints where they are (manual mode off) |
+| `{"command": "damping", "power_mw": 500}` | optional power | Joints resist but can be pushed |
+| `{"command": "home", "speed_deg_per_sec": 30}` | optional speed | Move every joint to 0 |
+| `{"command": "ping"}` | | Which configured servos answer |
+| `{"command": "reset_multi_turn"}` | | Re-base multi-turn angles; joints must be released |
+| `{"command": "read_register", "id": 0, "addr": 36}` | servo id, data-table address | Raw register read (36 = baud code, 46 = power-on torque, 51/52 = angle limits) |
+
+Bench diagnostics, one servo at a time, for bring-up on new hardware (they move the servo if it can move): `debug_move` (`id`, `delta_deg`, `interval_ms`, `ramp_ms`, `power_mw`, `mode` in `mturn_interval|single_interval|mturn|single|sync`), `debug_stop` (`id`, `mode` 16/17/18, `power_mw`), `debug_wheel` (`id`, `dps`, `ms`), `debug_registers` (`id`). Each returns the raw frame sent and angle/status/power samples.
+
+## Handle sensor
+
+```json
+{
+  "arm": "arm"
+}
+```
+
+`Readings` returns `angle_deg`, `turns`, `voltage_v`, `current_ma`, `power_mw`, `temperature_c`, `status`, `executing` and, when set, `faults`. When the sensor runs in the same module process as the arm it reads the bus directly; otherwise it goes through the arm's `DoCommand`.
+
+## Variants
+
+| Variant | Servo 6 | Notes |
+|---|---|---|
+| 102-LD (tested) | handle with finger rings | Passive: servos report position only. Use `read_only: true` |
+| 102-FL | rotating gripper | Motorized; the module's motion paths target it but are untested there. A gripper component is planned. Consider `hold_on_start: true` |
+| 102-HD | handle plus a lock board at servo id 7 | Lock board is not driven by this module yet |
+
+## Development
+
+```sh
+go test ./...                                   # protocol, kinematics and config tests (no hardware)
+go run ./cmd/busscan                            # read-only bus check against the arm
+viam module reload-local --part-id <part-id>    # build and hot-reload onto a local viam-server
+go run ./cmd/genkinematics                      # regenerate stararm102.json after editing the URDF
+```
+
+Protocol reference: Fashion Star [UART servo protocol](https://fashionstar.com.hk/wiki/protocols/servo/uart-rs485/) and the `fashionstar-uart-sdk` Python package. Kinematics: [Star-Arm-102](https://github.com/servodevelop/Star-Arm-102) `ROS2_HUMBLE/src/stararm102_description`.
+
+## License
+
+MIT. The URDF and meshes under `internal/kinematics` derive from Fashion Star's Star-Arm-102 repository (MIT).

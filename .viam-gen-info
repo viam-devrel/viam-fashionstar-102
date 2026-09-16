@@ -1,0 +1,13 @@
+{
+  "module_name": "fashionstar",
+  "visibility": "private",
+  "namespace": "alejandro-dev",
+  "language": "go",
+  "resource_type": "component",
+  "resource_subtype": "arm",
+  "model_name": "stararm102",
+  "initialize_git": false,
+  "generator_version": "0.1.0",
+  "generated_on": "2026-09-16T20:21:31.316973186Z",
+  "module_readme_link": "README.md"
+}
