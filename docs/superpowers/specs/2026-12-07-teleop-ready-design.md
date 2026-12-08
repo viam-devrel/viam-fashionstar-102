@@ -1,6 +1,6 @@
 # Teleop-ready Star Arm 102 module: design
 
-Date: 2026-12-07. Status: approved in brainstorming, pending spec review.
+Date: 2026-12-07. Status: approved; spec review passed.
 
 ## Goal
 
@@ -20,7 +20,7 @@ And publish it as `devrel:fashionstar` v0.1.0 alongside `devrel:so101-arm` and `
 | RDK version | Pin `go.viam.com/rdk v1.19.0-rc0` (first release with gripper `SetPercentOpen` / `PercentOpen` / `Properties`). Bump to v1.19.0 final when it ships; do not tag the registry release before then, or tag it `-rc`. |
 | Gripper drive | Read-only. Driving the 102-FL gripper is deferred until an FL is on the bench. |
 | Teleop compat | Gripper answers `{"command":"get_position"}` with `{"position_percentage": 0..100}`, the contract both teleop services use today. Remove once they call `PercentOpen`. |
-| Namespace | `devrel`. Module `devrel:fashionstar`; models `devrel:fashionstar:stararm102` and `devrel:fashionstar:stararm102-gripper`. Nothing is published yet, so nothing breaks. |
+| Namespace | `devrel`. Module `devrel:fashionstar`; models `devrel:fashionstar:stararm102` and `devrel:fashionstar:stararm102-gripper`. `alejandro-dev:fashionstar` is already in the registry (one machine uses it); `devrel:fashionstar` is published as a new module and the old one is left untouched, so that machine keeps working until its config is moved to the new triplets. |
 
 ## 1. Dependencies
 
@@ -61,7 +61,7 @@ gripper range and must be confirmed on the bench (see Testing); the README says 
 | Method | Behaviour |
 |---|---|
 | `PercentOpen` | Read `angle_deg`; return `clamp((angle - closed) / (open - closed), 0, 1)` |
-| `Properties` | `{PercentOpenSupported: true}` (reading works) |
+| `Properties` | `{PercentOpenSupported: true}`: reading works. RDK documents the flag as covering both methods; keep `true` so clients that gate reading on it still read, and say so in a one-line code comment. A `false` would only make the server fall back to `Grab`/`Open`, which fail the same way |
 | `SetPercentOpen`, `Open`, `Grab` | Return `errGripperReadOnly`: "the Star Arm 102 handle is a passive input and cannot be driven" |
 | `Stop` | `nil`, no bus traffic |
 | `IsMoving` | `false` |
@@ -98,10 +98,13 @@ Nothing else in the arm changes behaviour.
 | Unused protocol constants: `CmdResetUserData`, `CmdSetDamping`, `CmdQueryAngle`, `CmdSetOriginPoint`, `CmdSetAngle`, `CmdSetAngleByInterval`, `CmdSetAngleMTurn`, and `Addr*` entries no code reads | Dead after the debug cut (verify each with grep before deleting; keep any a test or `cmd/busscan` uses) |
 | `meshFS` embed, `Generate`, `stlBounds`, `round3`, `roundVec`, the `URDF` embed in `internal/kinematics` | ~5 MB of STLs compiled into the module binary only to regenerate the JSON |
 
-The generator moves to `cmd/genkinematics`: it reads `stararm102.urdf` and `meshes/*.stl` from a
-`-dir` flag (default `internal/kinematics`, so `go run ./cmd/genkinematics` from the repo root still
-works) and writes `stararm102.json` there. `TestGeneratedJSONIsUpToDate` moves into
-`cmd/genkinematics` and points at `../../internal/kinematics`. `internal/kinematics` keeps only the
+`Generate` and its helpers move into the existing `cmd/genkinematics/main.go`, which today calls
+`kinematics.Generate()` and takes the output path as `os.Args[1]`. Replace that positional
+argument with a `-dir` flag (default `internal/kinematics`, so `go run ./cmd/genkinematics` from
+the repo root still works): the command reads `stararm102.urdf` and `meshes/*.stl` from it and
+writes `stararm102.json` there. `TestGeneratedJSONIsUpToDate` moves into `cmd/genkinematics` and
+points at `../../internal/kinematics`. `TestModel` switches from `Model("")` to
+`ModelWithLimits("", nil)`. `internal/kinematics` keeps only the
 embedded JSON, `ModelWithLimits`, `DoF`, `ModelName`, `LinkNames`, `JointNames`.
 
 ## 5. Packaging and docs
