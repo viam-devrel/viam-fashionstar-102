@@ -1,7 +1,7 @@
 {
   "module_name": "fashionstar",
   "visibility": "private",
-  "namespace": "alejandro-dev",
+  "namespace": "devrel",
   "language": "go",
   "resource_type": "component",
   "resource_subtype": "arm",

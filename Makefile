@@ -1,11 +1,10 @@
 
 GO_BUILD_ENV :=
-GO_BUILD_FLAGS :=
+GO_BUILD_FLAGS := -tags no_cgo
 MODULE_BINARY := bin/fashionstar
 
 ifeq ($(VIAM_TARGET_OS), windows)
 	GO_BUILD_ENV += GOOS=windows GOARCH=amd64
-	GO_BUILD_FLAGS := -tags no_cgo
 	MODULE_BINARY = bin/fashionstar.exe
 endif
 

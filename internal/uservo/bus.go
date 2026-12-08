@@ -132,27 +132,6 @@ func (b *Bus) Send(ctx context.Context, cmd byte, params []byte) error {
 	return b.send(cmd, params)
 }
 
-// SendRaw writes an already-encoded request frame (see EncodeRequest) with no reply expected.
-func (b *Bus) SendRaw(ctx context.Context, frame []byte) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if wait := b.gap - time.Since(b.lastTx); wait > 0 {
-		time.Sleep(wait)
-	}
-	if err := b.port.ResetInputBuffer(); err != nil {
-		return fmt.Errorf("flush: %w", err)
-	}
-	b.rx = b.rx[:0]
-	if _, err := b.port.Write(frame); err != nil {
-		return fmt.Errorf("write raw frame: %w", err)
-	}
-	b.lastTx = time.Now()
-	return nil
-}
-
 // Transact issues a request and waits for `want` replies carrying the same command code.
 func (b *Bus) Transact(ctx context.Context, cmd byte, params []byte, want int) ([]Frame, error) {
 	if err := ctx.Err(); err != nil {
@@ -205,20 +184,6 @@ func (b *Bus) ReadData(ctx context.Context, id, addr byte) ([]byte, error) {
 		return nil, fmt.Errorf("servo %d read addr %d: unexpected reply %x", id, addr, p)
 	}
 	return p[2:], nil
-}
-
-// WriteData writes a data-table entry. Most entries persist in the servo's flash; use sparingly.
-func (b *Bus) WriteData(ctx context.Context, id, addr byte, data []byte) error {
-	params := append([]byte{id, addr}, data...)
-	frames, err := b.Transact(ctx, CmdWriteData, params, 1)
-	if err != nil {
-		return fmt.Errorf("servo %d write addr %d: %w", id, addr, err)
-	}
-	p := frames[0].Params
-	if len(p) < 3 || p[0] != id || p[1] != addr {
-		return fmt.Errorf("servo %d write addr %d: unexpected reply %x", id, addr, p)
-	}
-	return nil
 }
 
 // QueryMonitor reads one servo's voltage, current, power, temperature, status and angle.
@@ -282,30 +247,6 @@ func (b *Bus) SyncMonitor(ctx context.Context, ids []byte) ([]Monitor, error) {
 		return nil, fmt.Errorf("sync monitor: no reply from servo(s) %v", missing)
 	}
 	return out, nil
-}
-
-// QueryAngleMTurn reads a servo's multi-turn angle in degrees plus its turn count.
-func (b *Bus) QueryAngleMTurn(ctx context.Context, id byte) (float64, int16, error) {
-	frames, err := b.Transact(ctx, CmdQueryAngleMTurn, []byte{id}, 1)
-	if err != nil {
-		return 0, 0, fmt.Errorf("servo %d angle: %w", id, err)
-	}
-	p := frames[0].Params
-	if len(p) < 7 || p[0] != id {
-		return 0, 0, fmt.Errorf("servo %d angle: unexpected reply %x", id, p)
-	}
-	angle := float64(int32(uint32(p[1])|uint32(p[2])<<8|uint32(p[3])<<16|uint32(p[4])<<24)) / 10
-	turns := int16(uint16(p[5]) | uint16(p[6])<<8)
-	return angle, turns, nil
-}
-
-// Move commands one servo (CmdSetAngleMTurnByInterval). No reply is expected.
-func (b *Bus) Move(ctx context.Context, t MoveTarget) error {
-	rec, err := t.Encode()
-	if err != nil {
-		return err
-	}
-	return b.Send(ctx, CmdSetAngleMTurnByInterval, rec)
 }
 
 // SyncMove commands several servos in one frame so they start together.

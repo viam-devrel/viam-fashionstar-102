@@ -17,19 +17,10 @@ import (
 // Command codes.
 const (
 	CmdPing                    byte = 0x01
-	CmdResetUserData           byte = 0x02
 	CmdReadData                byte = 0x03
-	CmdWriteData               byte = 0x04
-	CmdSetAngle                byte = 0x08
-	CmdSetDamping              byte = 0x09
-	CmdQueryAngle              byte = 0x0A
-	CmdSetAngleByInterval      byte = 0x0B
-	CmdSetAngleMTurn           byte = 0x0D
 	CmdSetAngleMTurnByInterval byte = 0x0E
-	CmdQueryAngleMTurn         byte = 0x10
 	CmdResetMultiTurnAngle     byte = 0x11
 	CmdQueryMonitor            byte = 0x16
-	CmdSetOriginPoint          byte = 0x17
 	CmdStopOnControlMode       byte = 0x18
 	CmdSync                    byte = 0x19
 )
@@ -60,15 +51,8 @@ const (
 const StatusFaults = StatusCommandError | StatusStall | StatusOverVoltage | StatusUnderVoltage |
 	StatusOverCurrent | StatusOverPower | StatusOverTemp
 
-// Data-table addresses for CmdReadData / CmdWriteData.
+// Data-table addresses for CmdReadData.
 const (
-	AddrVoltage          byte = 1  // u16 mV
-	AddrCurrent          byte = 2  // u16 mA
-	AddrPower            byte = 3  // u16 mW
-	AddrTemperature      byte = 4  // u16 NTC ADC counts
-	AddrStatus           byte = 5  // u8 status bits
-	AddrRespondAfterCmd  byte = 33 // u8
-	AddrServoID          byte = 34 // u8
 	AddrBaudCode         byte = 36 // u8: 1=9600 ... 5=115200, 6=250k, 7=500k, 8=1M
 	AddrPowerOnTorque    byte = 46 // u8
 	AddrAngleLimitSwitch byte = 48 // u8

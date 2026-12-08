@@ -49,12 +49,6 @@ func (s *stararm102) readState(ctx context.Context) ([]referenceframe.Input, []u
 	return inputs, mons, nil
 }
 
-// readState2 is readState returning only the monitor frames.
-func (s *stararm102) readState2(ctx context.Context) ([]uservo.Monitor, error) {
-	_, mons, err := s.readState(ctx)
-	return mons, err
-}
-
 // idlePowerMW is the highest power any of the given servos reports, plus a margin; a servo that
 // is actually driving its motor exceeds it.
 func idlePowerMW(mons []uservo.Monitor) uint16 {
@@ -199,7 +193,7 @@ func checkFaults(mons []uservo.Monitor) error {
 // (servo degrees), or until `budget` plus a grace period has elapsed.
 func (s *stararm102) waitSettled(ctx context.Context, target []float64, budget time.Duration) error {
 	deadline := time.Now().Add(budget + settleGrace)
-	start, err := s.readState2(ctx)
+	_, start, err := s.readState(ctx)
 	if err != nil {
 		return fmt.Errorf("read while waiting for move: %w", err)
 	}
@@ -447,6 +441,9 @@ func (s *stararm102) MoveThroughJointPositionsStreamed(ctx context.Context, batc
 
 // Stop cancels any running move and holds every joint where it is.
 func (s *stararm102) Stop(ctx context.Context, extra map[string]interface{}) error {
+	if s.cfg.readOnly {
+		return nil // LD servos latch "executing" after any command; nothing to stop
+	}
 	s.opMgr.CancelRunning(ctx)
 	s.exitManual()
 	s.moveMu.Lock()
@@ -457,6 +454,9 @@ func (s *stararm102) Stop(ctx context.Context, extra map[string]interface{}) err
 
 // IsMoving is true while a command is in flight or any joint servo reports it is executing.
 func (s *stararm102) IsMoving(ctx context.Context) (bool, error) {
+	if s.cfg.readOnly {
+		return false, nil // a read-only arm never moves itself; its executing bit can be stale
+	}
 	if s.isMoving.Load() {
 		return true, nil
 	}
@@ -526,6 +526,9 @@ func (s *stararm102) exitManual() {
 // SetManualMode releases the joints so the arm can be guided by hand (true) or holds them
 // where they are (false). A positive enabledFor re-engages the servos when it elapses.
 func (s *stararm102) SetManualMode(ctx context.Context, manualMode bool, enabledFor time.Duration, extra map[string]interface{}) error {
+	if s.cfg.readOnly {
+		return errReadOnly // already limp; any hold would latch the LD servos' executing bit
+	}
 	s.opMgr.CancelRunning(ctx)
 	s.moveMu.Lock()
 	defer s.moveMu.Unlock()

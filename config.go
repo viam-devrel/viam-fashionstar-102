@@ -38,8 +38,8 @@ type Config struct {
 	BaudRate int `json:"baud_rate,omitempty"`
 	// ServoIDs are the six joint servos from base to wrist. Default 0-5.
 	ServoIDs []int `json:"servo_ids,omitempty"`
-	// HandleServoID is the handle (LD) / gripper (FL) servo read by DoCommand and the handle
-	// sensor. Default 6; -1 disables it.
+	// HandleServoID is the handle (LD) / gripper (FL) servo read by DoCommand and the
+	// gripper model. Default 6; -1 disables it.
 	HandleServoID *int `json:"handle_servo_id,omitempty"`
 	// SpeedDegPerSec is the default joint speed for moves. Default 45.
 	SpeedDegPerSec float64 `json:"speed_deg_per_sec,omitempty"`
