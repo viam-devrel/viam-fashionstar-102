@@ -48,9 +48,15 @@ var LinkNames = []string{"base_link", "link1", "link2", "link3", "link4", "link5
 // JointNames are the actuated joints in base-to-tool order; index i drives servo i.
 var JointNames = []string{"joint1", "joint2", "joint3", "joint4", "joint5", "joint6"}
 
+// zeroEdgeMarginDeg widens the URDF's default limits that sit at exactly 0 (joint2's min, joint3's
+// max: the folded rest pose). The servos' zeros are a few degrees off, so a resting arm reads
+// past them (joint2 at -0.2..-2.6 on the bench), and viam-server's planner finds no IK from a
+// start state outside the served limits.
+const zeroEdgeMarginDeg = 5.0
+
 // ModelWithLimits builds the kinematic model from the embedded JSON, with the joints'
 // [min, max] limits (degrees, base-to-tool order) replaced by limitsDeg. nil keeps the embedded
-// limits. An empty name means ModelName.
+// limits, with their zero edges widened by zeroEdgeMarginDeg. An empty name means ModelName.
 func ModelWithLimits(name string, limitsDeg [][2]float64) (referenceframe.Model, error) {
 	if name == "" {
 		name = ModelName
@@ -68,14 +74,23 @@ func ModelWithLimits(name string, limitsDeg [][2]float64) (referenceframe.Model,
 		for i := range cfg.Joints {
 			cfg.Joints[i].Min, cfg.Joints[i].Max = limitsDeg[i][0], limitsDeg[i][1]
 		}
-		// The embedded bytes no longer describe the model; re-serialize so viam-server sees the
-		// same limits the module enforces.
-		b, err := json.Marshal(cfg)
-		if err != nil {
-			return nil, err
+	} else {
+		for i := range cfg.Joints {
+			if cfg.Joints[i].Min == 0 {
+				cfg.Joints[i].Min = -zeroEdgeMarginDeg
+			}
+			if cfg.Joints[i].Max == 0 {
+				cfg.Joints[i].Max = zeroEdgeMarginDeg
+			}
 		}
-		cfg.OriginalFile = &referenceframe.ModelFile{Bytes: b, Extension: "json"}
 	}
+	// The embedded bytes no longer describe the model; re-serialize so viam-server sees the
+	// same limits the module enforces.
+	b, err := json.Marshal(cfg)
+	if err != nil {
+		return nil, err
+	}
+	cfg.OriginalFile = &referenceframe.ModelFile{Bytes: b, Extension: "json"}
 	return cfg.ParseConfig(name)
 }
 

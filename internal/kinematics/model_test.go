@@ -31,9 +31,14 @@ func TestModel(t *testing.T) {
 	if math.Abs(limits[0].Min+2.27) > 1e-3 || math.Abs(limits[0].Max-2.27) > 1e-3 {
 		t.Fatalf("joint1 limits = %+v, want +-2.27 rad", limits[0])
 	}
-	// joint3 is asymmetric (-3.14, 0); make sure order is preserved.
-	if limits[2].Max > 1e-3 || limits[2].Min > -3.1 {
-		t.Fatalf("joint3 limits = %+v, want (-3.14, 0)", limits[2])
+	// joint3 is asymmetric (-3.14, 0) in the URDF; make sure order is preserved. The zero edges of
+	// joints 2 and 3 are served with a margin, since a resting arm reads a little past them.
+	margin := zeroEdgeMarginDeg * math.Pi / 180
+	if math.Abs(limits[2].Max-margin) > 1e-6 || limits[2].Min > -3.1 {
+		t.Fatalf("joint3 limits = %+v, want (-3.14, +%v deg)", limits[2], zeroEdgeMarginDeg)
+	}
+	if math.Abs(limits[1].Min+margin) > 1e-6 || limits[1].Max < 3.1 {
+		t.Fatalf("joint2 limits = %+v, want (-%v deg, 3.14)", limits[1], zeroEdgeMarginDeg)
 	}
 
 	zero := make([]referenceframe.Input, DoF)
@@ -81,6 +86,9 @@ func TestModelWithLimits(t *testing.T) {
 	got := m.DoF()
 	if math.Abs(got[0].Max-110*math.Pi/180) > 1e-6 || math.Abs(got[4].Min+65*math.Pi/180) > 1e-6 {
 		t.Fatalf("limits not applied: %+v", got)
+	}
+	if got[1].Min != 0 || got[2].Max != 0 {
+		t.Fatalf("configured zero edges must be served as given, got %+v %+v", got[1], got[2])
 	}
 	if _, err := ModelWithLimits("", lim[:3]); err == nil {
 		t.Fatal("expected error for wrong limit count")

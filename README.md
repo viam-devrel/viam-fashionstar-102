@@ -61,7 +61,7 @@ All attributes:
 | `max_power_mw` | int | `4000` | Per-servo power cap while moving or holding; `-1` removes the cap |
 | `joint_offsets_deg` | float[6] | zeros | `servo = joint * direction + offset` |
 | `joint_directions` | (1\|-1)[6] | ones | Sign per joint |
-| `joint_limits_deg` | [min,max][6] | URDF limits | Overrides the model's joint limits |
+| `joint_limits_deg` | [min,max][6] | URDF limits, zero edges widened | Overrides the model's joint limits, exactly as given |
 | `position_tolerance_deg` | float | `1` | A move is done when every joint is this close and idle |
 | `hold_on_start` | bool | `false` | Engage the servos where they are when the module starts. Leave false for a leader arm |
 | `release_on_close` | bool | `true` | Turn torque off when the resource closes |
@@ -86,7 +86,7 @@ All attributes:
 
 `internal/kinematics/stararm102.json` is generated from a 6-DoF cut of Fashion Star's official URDF by `go run ./cmd/genkinematics`: rdk's URDF converter builds the SVA tree and each link gets an axis-aligned bounding box from its STL mesh as collision geometry. The end-effector frame `tool` sits at the handle pivot. Frames: `base_link`, `link1` to `link6`, `tool`; joints `joint1` to `joint6`.
 
-The URDF's joint limits (degrees): joint1 ±130, joint2 0..180, joint3 -180..0, joint4 -90..126, joint5 ±69, joint6 ±180. Fashion Star's spec sheet quotes different ranges for some joints; measure your arm and set `joint_limits_deg` if needed. The servos' own angle-limit registers ship wide open, so the module is the only thing enforcing limits.
+The default joint limits (degrees) are the URDF's, with the two zero edges widened by 5° because a folded arm rests a degree or two past them: joint1 ±130, joint2 -5..180, joint3 -180..5, joint4 -90..126, joint5 ±69, joint6 ±180. Without the margin, viam-server's motion planner rejects the resting pose and teleop fails with "zero IK solutions". Fashion Star's spec sheet quotes different ranges for some joints; measure your arm and set `joint_limits_deg` if needed. The servos' own angle-limit registers ship wide open, so the module is the only thing enforcing limits.
 
 ### DoCommand
 
