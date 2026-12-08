@@ -13,7 +13,7 @@ import (
 
 // Stararm102Handle is a sensor model exposing the handle (LD) or gripper (FL) servo that shares
 // the arm's bus: its angle, voltage, current, temperature and status.
-var Stararm102Handle = resource.NewModel("alejandro-dev", "fashionstar", "stararm102-handle")
+var Stararm102Handle = resource.NewModel("devrel", "fashionstar", "stararm102-handle")
 
 func init() {
 	resource.RegisterComponent(sensor.API, Stararm102Handle,

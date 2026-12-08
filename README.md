@@ -1,6 +1,6 @@
 # Viam module: Fashion Star Star Arm 102
 
-`alejandro-dev:fashionstar` drives the [Fashion Star Star Arm 102](https://fashionstar.com.hk/wiki/robot-arm/star-arm-102/), a 6-DoF arm whose RA8/RP8/RX8 UART bus servos hang off one half-duplex TTL bus behind the UC-01 USB adapter (a CH340). There is no controller board: the module speaks the servo protocol directly at 1,000,000 baud.
+`devrel:fashionstar` drives the [Fashion Star Star Arm 102](https://fashionstar.com.hk/wiki/robot-arm/star-arm-102/), a 6-DoF arm whose RA8/RP8/RX8 UART bus servos hang off one half-duplex TTL bus behind the UC-01 USB adapter (a CH340). There is no controller board: the module speaks the servo protocol directly at 1,000,000 baud.
 
 Developed and tested on the **102-LD** (leader arm with a finger-ring handle). **The LD is a passive data-collection arm**: Fashion Star lists it as "collection only, handheld drag" with no hold or hover capability, and on the bench its servos accept position commands, flag them as executing, but never draw motor power or move. Configure it with `read_only: true` and use it for joint reads, the handle, and as a frame-system source. The motion paths in this module (moves, trajectories, Cartesian moves through the motion service, hold) are implemented but **have not been exercised on motorized hardware** (102-FL / 102-HD). See [Variants](#variants).
 
@@ -8,8 +8,8 @@ Developed and tested on the **102-LD** (leader arm with a finger-ring handle). *
 
 | Model | API | Purpose |
 |---|---|---|
-| `alejandro-dev:fashionstar:stararm102` | `rdk:component:arm` | The six joints: joint reads, joint moves, waypoint and streamed trajectories, forward kinematics, Cartesian moves through the motion service, manual (released) mode, telemetry |
-| `alejandro-dev:fashionstar:stararm102-handle` | `rdk:component:sensor` | The seventh servo (handle on LD, gripper on FL): angle, voltage, current, temperature, status |
+| `devrel:fashionstar:stararm102` | `rdk:component:arm` | The six joints: joint reads, joint moves, waypoint and streamed trajectories, forward kinematics, Cartesian moves through the motion service, manual (released) mode, telemetry |
+| `devrel:fashionstar:stararm102-handle` | `rdk:component:sensor` | The seventh servo (handle on LD, gripper on FL): angle, voltage, current, temperature, status |
 
 ## Wiring and power
 
