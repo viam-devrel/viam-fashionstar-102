@@ -108,7 +108,7 @@ The URDF's joint limits (degrees): joint1 ±130, joint2 0..180, joint3 -180..0, 
 {
   "arm": "arm",
   "closed_deg": 0,
-  "open_deg": 90
+  "open_deg": 55
 }
 ```
 
@@ -116,9 +116,9 @@ The URDF's joint limits (degrees): joint1 ±130, joint2 0..180, joint3 -180..0, 
 |---|---|---|---|
 | `arm` | string | required | The `stararm102` arm whose bus carries the handle servo |
 | `closed_deg` | float | `0` | Handle angle that reads as fully closed (0.0) |
-| `open_deg` | float | `90` | Handle angle that reads as fully open (1.0). Swap with `closed_deg` to invert |
+| `open_deg` | float | `55` | Handle angle that reads as fully open (1.0). Swap with `closed_deg` to invert |
 
-The defaults come from the spec sheet. Measure yours: squeeze the handle shut, run the gripper's `{"command": "monitor"}` and note `angle_deg`, then do the same fully open.
+The defaults were measured on one 102-LD (about 0° shut, 54.6° fully open, 9° at rest). Handles vary, so check yours: squeeze the handle shut, run the gripper's `{"command": "monitor"}` and note `angle_deg`, then do the same fully open.
 
 `PercentOpen` returns the handle's opening from 0.0 to 1.0, clamped. The handle is a passive input, so `SetPercentOpen`, `Open` and `Grab` return an error. `Stop` does nothing and `IsMoving` is always false.
 

@@ -20,10 +20,10 @@ var Stararm102Gripper = resource.NewModel("devrel", "fashionstar", "stararm102-g
 
 var errGripperReadOnly = errors.New("the Star Arm 102 handle is a passive input and cannot be driven")
 
-// Defaults from the spec sheet's 0..90 degree gripper range; confirm on the bench.
+// Defaults measured on a 102-LD: the handle reads about 0 squeezed shut and 55 pulled fully open.
 const (
 	defaultClosedDeg = 0.0
-	defaultOpenDeg   = 90.0
+	defaultOpenDeg   = 55.0
 )
 
 func init() {
