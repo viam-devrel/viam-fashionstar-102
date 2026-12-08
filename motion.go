@@ -447,6 +447,9 @@ func (s *stararm102) MoveThroughJointPositionsStreamed(ctx context.Context, batc
 
 // Stop cancels any running move and holds every joint where it is.
 func (s *stararm102) Stop(ctx context.Context, extra map[string]interface{}) error {
+	if s.cfg.readOnly {
+		return nil // LD servos latch "executing" after any command; nothing to stop
+	}
 	s.opMgr.CancelRunning(ctx)
 	s.exitManual()
 	s.moveMu.Lock()
@@ -457,6 +460,9 @@ func (s *stararm102) Stop(ctx context.Context, extra map[string]interface{}) err
 
 // IsMoving is true while a command is in flight or any joint servo reports it is executing.
 func (s *stararm102) IsMoving(ctx context.Context) (bool, error) {
+	if s.cfg.readOnly {
+		return false, nil // a read-only arm never moves itself; its executing bit can be stale
+	}
 	if s.isMoving.Load() {
 		return true, nil
 	}
