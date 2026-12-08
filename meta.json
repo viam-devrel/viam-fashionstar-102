@@ -3,7 +3,7 @@
   "module_id": "devrel:fashionstar",
   "visibility": "public",
   "url": "https://github.com/viam-devrel/viam-fashionstar-102",
-  "description": "Fashion Star Star Arm 102 (6-DoF UART bus-servo arm): arm component plus a sensor for the handle/gripper servo",
+  "description": "Fashion Star Star Arm 102 (6-DoF UART bus-servo arm): arm component plus a read-only gripper for the handle servo, ready to lead Viam teleop",
   "applications": null,
   "markdown_link": "README.md",
   "entrypoint": "bin/fashionstar",
@@ -12,10 +12,7 @@
     "build": "make module.tar.gz",
     "setup": "make setup",
     "path": "module.tar.gz",
-    "arch": [
-      "linux/amd64",
-      "linux/arm64"
-    ]
+    "arch": ["linux/amd64", "linux/arm64", "darwin/arm64"]
   },
   "models": [
     {
@@ -25,10 +22,10 @@
       "markdown_link": "README.md#arm"
     },
     {
-      "api": "rdk:component:sensor",
-      "model": "devrel:fashionstar:stararm102-handle",
-      "short_description": "Handle (LD) or gripper (FL) servo readings",
-      "markdown_link": "README.md#handle-sensor"
+      "api": "rdk:component:gripper",
+      "model": "devrel:fashionstar:stararm102-gripper",
+      "short_description": "Read-only gripper for the handle servo; PercentOpen tracks the handle",
+      "markdown_link": "README.md#gripper"
     }
   ]
 }

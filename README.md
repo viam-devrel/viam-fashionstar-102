@@ -2,14 +2,14 @@
 
 `devrel:fashionstar` drives the [Fashion Star Star Arm 102](https://fashionstar.com.hk/wiki/robot-arm/star-arm-102/), a 6-DoF arm whose RA8/RP8/RX8 UART bus servos hang off one half-duplex TTL bus behind the UC-01 USB adapter (a CH340). There is no controller board: the module speaks the servo protocol directly at 1,000,000 baud.
 
-Developed and tested on the **102-LD** (leader arm with a finger-ring handle). **The LD is a passive data-collection arm**: Fashion Star lists it as "collection only, handheld drag" with no hold or hover capability, and on the bench its servos accept position commands, flag them as executing, but never draw motor power or move. Configure it with `read_only: true` and use it for joint reads, the handle, and as a frame-system source. The motion paths in this module (moves, trajectories, Cartesian moves through the motion service, hold) are implemented but **have not been exercised on motorized hardware** (102-FL / 102-HD). See [Variants](#variants).
+Developed and tested on the **102-LD** (leader arm with a finger-ring handle). **The LD is a passive data-collection arm**: Fashion Star lists it as "collection only, handheld drag" with no hold or hover capability, and on the bench its servos accept position commands, flag them as executing, but never draw motor power or move. Configure it with `read_only: true` and use it as a teleop leader, a joint and handle source, and a frame-system source. The motion paths in this module (moves, trajectories, Cartesian moves through the motion service, hold) are implemented but **have not been exercised on motorized hardware** (102-FL / 102-HD). See [Variants](#variants).
 
 ## Models
 
 | Model | API | Purpose |
 |---|---|---|
 | `devrel:fashionstar:stararm102` | `rdk:component:arm` | The six joints: joint reads, joint moves, waypoint and streamed trajectories, forward kinematics, Cartesian moves through the motion service, manual (released) mode, telemetry |
-| `devrel:fashionstar:stararm102-handle` | `rdk:component:sensor` | The seventh servo (handle on LD, gripper on FL): angle, voltage, current, temperature, status |
+| `devrel:fashionstar:stararm102-gripper` | `rdk:component:gripper` | The handle servo as a read-only gripper: PercentOpen tracks the handle, plus raw monitor data |
 
 ## Wiring and power
 
@@ -87,24 +87,84 @@ The URDF's joint limits (degrees): joint1 ±130, joint2 0..180, joint3 -180..0, 
 | `{"command": "reset_multi_turn"}` | | Re-base multi-turn angles; joints must be released |
 | `{"command": "read_register", "id": 0, "addr": 36}` | servo id, data-table address | Raw register read (36 = baud code, 46 = power-on torque, 51/52 = angle limits) |
 
-Bench diagnostics, one servo at a time, for bring-up on new hardware (they move the servo if it can move): `debug_move` (`id`, `delta_deg`, `interval_ms`, `ramp_ms`, `power_mw`, `mode` in `mturn_interval|single_interval|mturn|single|sync`), `debug_stop` (`id`, `mode` 16/17/18, `power_mw`), `debug_wheel` (`id`, `dps`, `ms`), `debug_registers` (`id`). Each returns the raw frame sent and angle/status/power samples.
-
-## Handle sensor
+## Gripper
 
 ```json
 {
-  "arm": "arm"
+  "arm": "arm",
+  "closed_deg": 0,
+  "open_deg": 90
 }
 ```
 
-`Readings` returns `angle_deg`, `turns`, `voltage_v`, `current_ma`, `power_mw`, `temperature_c`, `status`, `executing` and, when set, `faults`. When the sensor runs in the same module process as the arm it reads the bus directly; otherwise it goes through the arm's `DoCommand`.
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `arm` | string | required | The `stararm102` arm whose bus carries the handle servo |
+| `closed_deg` | float | `0` | Handle angle that reads as fully closed (0.0) |
+| `open_deg` | float | `90` | Handle angle that reads as fully open (1.0). Swap with `closed_deg` to invert |
+
+The defaults come from the spec sheet. Measure yours: squeeze the handle shut, run `{"command": "monitor"}` and note `angle_deg`, then do the same fully open.
+
+`PercentOpen` returns the handle's opening from 0.0 to 1.0, clamped. The handle is a passive input, so `SetPercentOpen`, `Open` and `Grab` return an error. `Stop` does nothing and `IsMoving` is always false.
+
+DoCommand:
+
+| Command | Effect |
+|---|---|
+| `{"command": "get_position"}` | `{"position_percentage": 0-100}`, the leader-gripper contract the teleop services read today |
+| `{"command": "monitor"}` | The handle servo's angle, voltage, current, power, temperature and status |
+
+When the gripper runs in the same module process as the arm, it reads the bus directly. Otherwise it goes through the arm's `{"command": "handle"}`.
+
+## Teleop
+
+The 102-LD leads [`viam:teleop:leader-follower`](https://github.com/viam-modules/teleop), mirroring its pose onto any arm. Its servos cannot hold, so use `leader_hold: "none"` and `align_on_start: false`. Add the follower arm, its gripper and the `viam:teleop` module as usual.
+
+```json
+{
+  "components": [
+    {
+      "name": "leader-arm",
+      "api": "rdk:component:arm",
+      "model": "devrel:fashionstar:stararm102",
+      "attributes": { "serial_path": "/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0", "read_only": true },
+      "frame": { "parent": "world", "translation": { "x": 0, "y": 0, "z": 0 } }
+    },
+    {
+      "name": "leader-handle",
+      "api": "rdk:component:gripper",
+      "model": "devrel:fashionstar:stararm102-gripper",
+      "attributes": { "arm": "leader-arm" }
+    }
+  ],
+  "services": [
+    {
+      "name": "teleop",
+      "api": "rdk:service:generic",
+      "model": "viam:teleop:leader-follower",
+      "attributes": {
+        "leader_arm": "leader-arm",
+        "follower_component": "follower-gripper",
+        "leader_hold": "none",
+        "align_on_start": false,
+        "leader_gripper": "leader-handle",
+        "follower_gripper": "follower-gripper",
+        "leader_gripper_read_command": { "command": "get_position" },
+        "leader_gripper_read_key": "position_percentage"
+      }
+    }
+  ]
+}
+```
+
+Joint-state teleop (copying joint angles rather than the pose) to a reBot B601 needs a per-joint sign and offset mapping in the teleop service: for example, joint2 runs 0..180° here and -180..0° on the B601.
 
 ## Variants
 
 | Variant | Servo 6 | Notes |
 |---|---|---|
 | 102-LD (tested) | handle with finger rings | Passive: servos report position only. Use `read_only: true` |
-| 102-FL | rotating gripper | Motorized; the module's motion paths target it but are untested there. A gripper component is planned. Consider `hold_on_start: true` |
+| 102-FL | rotating gripper | Motorized; the module's motion paths target it but are untested there. The gripper model reads it but does not drive it yet. Consider `hold_on_start: true` |
 | 102-HD | handle plus a lock board at servo id 7 | Lock board is not driven by this module yet |
 
 ## Development
