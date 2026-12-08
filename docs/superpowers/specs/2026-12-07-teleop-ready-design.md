@@ -96,16 +96,11 @@ Nothing else in the arm changes behaviour.
 | `PLAN.md` | Bench diary with personal account details; its durable lessons are in the README |
 | `errUnimplemented`, `Bus.Move`, `kinematics.Model`, `readState2` (inline its one call) | Dead or one-line wrappers |
 | Unused protocol constants: `CmdResetUserData`, `CmdSetDamping`, `CmdQueryAngle`, `CmdSetOriginPoint`, `CmdSetAngle`, `CmdSetAngleByInterval`, `CmdSetAngleMTurn`, and `Addr*` entries no code reads | Dead after the debug cut (verify each with grep before deleting; keep any a test or `cmd/busscan` uses) |
-| `meshFS` embed, `Generate`, `stlBounds`, `round3`, `roundVec`, the `URDF` embed in `internal/kinematics` | ~5 MB of STLs compiled into the module binary only to regenerate the JSON |
+| `Bus.QueryAngleMTurn`, `Bus.WriteData`, `CmdQueryAngleMTurn`, `CmdWriteData` | Unused (found during plan review) |
 
-`Generate` and its helpers move into the existing `cmd/genkinematics/main.go`, which today calls
-`kinematics.Generate()` and takes the output path as `os.Args[1]`. Replace that positional
-argument with a `-dir` flag (default `internal/kinematics`, so `go run ./cmd/genkinematics` from
-the repo root still works): the command reads `stararm102.urdf` and `meshes/*.stl` from it and
-writes `stararm102.json` there. `TestGeneratedJSONIsUpToDate` moves into `cmd/genkinematics` and
-points at `../../internal/kinematics`. `TestModel` switches from `Model("")` to
-`ModelWithLimits("", nil)`. `internal/kinematics` keeps only the
-embedded JSON, `ModelWithLimits`, `DoF`, `ModelName`, `LinkNames`, `JointNames`.
+The kinematics generator stays where it is. The linker already drops the unreferenced STL embed
+from the module binary, so moving it would save nothing. `TestModel` switches from `Model("")` to
+`ModelWithLimits("", nil)` when `Model` is removed.
 
 ## 5. Packaging and docs
 
@@ -140,7 +135,8 @@ Automated (no hardware):
   The read-only guard in `Stop` comes before `opMgr`/`exitManual`, so the literal needs no other
   fields.
 - Existing tests keep passing; `GOOS=linux GOARCH=arm64` and `CGO_ENABLED=0 GOOS=darwin
-  GOARCH=arm64` builds succeed.
+  GOARCH=arm64` builds succeed with `-tags no_cgo`. On rdk v1.19, `rdk/module` pulls in a cgo-only
+  microphone driver, so the Makefile always passes `-tags no_cgo`; this module needs no cgo.
 
 Bench (LD, manual):
 

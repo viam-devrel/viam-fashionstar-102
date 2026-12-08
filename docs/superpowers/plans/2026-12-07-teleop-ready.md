@@ -4,7 +4,7 @@
 
 **Goal:** Make the Star Arm 102-LD usable as a teleop leader: upgrade to rdk v1.19.0-rc0, replace the handle sensor with a read-only gripper that implements `PercentOpen`, stop read-only arms from touching the bus on `Stop`/`IsMoving`, cut dead code, and publish as `devrel:fashionstar`.
 
-**Architecture:** The arm component owns the serial bus. The new gripper component depends on the arm and reads servo 6 through it (directly when in-process, via the arm's `handle` DoCommand otherwise), maps the angle to 0..1 with a configurable closed/open calibration, and refuses every drive method. Kinematics generation moves out of the runtime package into `cmd/genkinematics` so the module binary stops embedding 5 MB of STLs.
+**Architecture:** The arm component owns the serial bus. The new gripper component depends on the arm and reads servo 6 through it (directly when in-process, via the arm's `handle` DoCommand otherwise), maps the angle to 0..1 with a configurable closed/open calibration, and refuses every drive method.
 
 **Tech Stack:** Go 1.26, `go.viam.com/rdk v1.19.0-rc0`, `go.bug.st/serial`.
 
@@ -16,15 +16,20 @@
 - `internal/kinematics`: embedded `stararm102.json`, URDF, meshes, generator.
 - Work on branch `teleop-ready` (already checked out).
 - Run every `go` command from the repo root.
+- Run `gofmt -w .` before every commit.
+- Builds use `-tags no_cgo` (Task 1 puts it in the Makefile): on rdk v1.19, `rdk/module` pulls in a
+  cgo-only microphone driver, and this module needs no cgo.
 
 ---
 
 ### Task 1: Upgrade rdk to v1.19.0-rc0
 
-A dry run on a scratch copy built and passed all tests with no source changes.
+A dry run on a scratch copy needed no source changes. Native builds and tests pass. Cross-builds
+fail in `github.com/pion/mediadevices/.../microphone` (`undefined: malgo.AllocatedContext`, which
+needs cgo) unless they use `-tags no_cgo`, so the Makefile now always passes that tag.
 
 **Files:**
-- Modify: `go.mod`, `go.sum`
+- Modify: `go.mod`, `go.sum`, `Makefile`
 
 - [ ] **Step 1: Upgrade**
 
@@ -32,20 +37,35 @@ A dry run on a scratch copy built and passed all tests with no source changes.
 go get go.viam.com/rdk@v1.19.0-rc0 && go mod tidy
 ```
 
-- [ ] **Step 2: Verify**
+- [ ] **Step 2: Always build with `no_cgo`**
+
+In `Makefile`, change the second line from `GO_BUILD_FLAGS :=` to `GO_BUILD_FLAGS := -tags no_cgo`.
+Delete the `GO_BUILD_FLAGS := -tags no_cgo` line inside the `ifeq ($(VIAM_TARGET_OS), windows)`
+block, because it is now redundant.
+
+- [ ] **Step 3: Verify**
 
 ```bash
 grep -E "go.viam.com/(rdk|api) " go.mod
 go build ./... && go vet ./... && go test ./...
+GOOS=linux GOARCH=arm64 go build -tags no_cgo -o /dev/null ./cmd/module && echo linux-arm64 ok
+CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -tags no_cgo -o /dev/null ./cmd/module && echo darwin-arm64 ok
+make bin/fashionstar && echo make ok
 ```
 
-Expected: `go.viam.com/rdk v1.19.0-rc0`, `go.viam.com/api v0.1.611`; build and vet clean; all tests pass. If anything fails to compile, fix the call site to the v1.19 API (sources are in `$(go env GOMODCACHE)/go.viam.com/rdk@v1.19.0-rc0`) and note the change in the commit message.
+Expected: `go.viam.com/rdk v1.19.0-rc0`, `go.viam.com/api v0.1.611`; build and vet clean; all tests
+pass; then `linux-arm64 ok`, `darwin-arm64 ok`, `make ok`. If anything fails to compile, fix the call
+site to the v1.19 API (sources are in `$(go env GOMODCACHE)/go.viam.com/rdk@v1.19.0-rc0`) and note
+the change in the commit message.
 
-- [ ] **Step 3: Commit**
+- [ ] **Step 4: Commit**
 
 ```bash
-git add go.mod go.sum
-git commit -m "Upgrade rdk to v1.19.0-rc0 for gripper percent-open API"
+git add go.mod go.sum Makefile
+git commit -m "Upgrade rdk to v1.19.0-rc0 for gripper percent-open API
+
+Build with -tags no_cgo: v1.19's rdk/module pulls in a cgo-only microphone driver that breaks
+cross-builds; this module needs no cgo."
 ```
 
 ---
@@ -585,13 +605,23 @@ git rm tools/busscan.py PLAN.md
 - `internal/kinematics/model_test.go`: in `TestModel`, `Model("")` → `ModelWithLimits("", nil)`.
 - `internal/uservo/protocol.go` constants: `CmdResetUserData`, `CmdSetAngle`, `CmdSetDamping`, `CmdQueryAngle`, `CmdSetAngleByInterval`, `CmdSetAngleMTurn`, `CmdQueryAngleMTurn`, `CmdWriteData`, `CmdSetOriginPoint`, `AddrVoltage`, `AddrCurrent`, `AddrPower`, `AddrTemperature`, `AddrStatus`, `AddrRespondAfterCmd`, `AddrServoID`. Keep `AddrBaudCode`, `AddrPowerOnTorque`, `AddrAngleLimitSwitch`, `AddrAngleLimitA`, `AddrAngleLimitB` (used by `cmd/busscan`).
 
-Before deleting each constant or method, confirm it is unused:
+Before deleting each constant or method, confirm it is unused. Match whole words only: a substring
+match would wrongly count `CmdSetAngleMTurnByInterval` as a use of `CmdSetAngle`, or
+`AddrPowerOnTorque` as a use of `AddrPower`.
 
 ```bash
-grep -rn "<Identifier>" --include='*.go' . | grep -v "^./internal/uservo/protocol.go:.*= 0x\|byte = "
+grep -rnw "<Identifier>" --include='*.go' .
 ```
 
-If a test or `cmd/busscan` uses it, keep it.
+The only hit should be its own definition. If a test or `cmd/busscan` uses it, keep it. The plan
+reviewer confirmed that every identifier listed above is unused.
+
+Update the two comments this leaves stale:
+- `internal/uservo/protocol.go`: "Data-table addresses for CmdReadData / CmdWriteData" → "Data-table
+  addresses for CmdReadData".
+- `internal/kinematics/model.go`: "ModelWithLimits is Model with the joints' ..." → "ModelWithLimits
+  builds the kinematic model from the embedded JSON, with the joints' ...". Also say that an empty
+  name means ModelName.
 
 - [ ] **Step 3: Verify**
 
@@ -610,117 +640,7 @@ git commit -m "Remove dead code, PLAN.md and the duplicate Python bus scanner"
 
 ---
 
-### Task 7: Move kinematics generation into cmd/genkinematics
-
-The STL meshes stay on disk under `internal/kinematics/meshes/`, but stop being compiled into the module binary.
-
-**Files:**
-- Modify: `cmd/genkinematics/main.go`, `internal/kinematics/model.go`, `internal/kinematics/model_test.go`
-- Create: `cmd/genkinematics/main_test.go`
-
-- [ ] **Step 1: Move the up-to-date test (it will fail to compile)**
-
-Delete `TestGeneratedJSONIsUpToDate` from `internal/kinematics/model_test.go` (and its now-unused `bytes` import). Create `cmd/genkinematics/main_test.go`:
-
-```go
-package main
-
-import (
-	"bytes"
-	"testing"
-
-	"fashionstar/internal/kinematics"
-)
-
-func TestGeneratedJSONIsUpToDate(t *testing.T) {
-	got, err := generate("../../internal/kinematics")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(bytes.TrimSpace(got), bytes.TrimSpace(kinematics.JSON)) {
-		t.Fatal("stararm102.json is stale; run `go run ./cmd/genkinematics`")
-	}
-}
-```
-
-```bash
-go test ./cmd/genkinematics/
-```
-
-Expected: FAIL, `undefined: generate`.
-
-- [ ] **Step 2: Replace `cmd/genkinematics/main.go`**
-
-```go
-// Command genkinematics regenerates stararm102.json from stararm102.urdf and the STL meshes in
-// -dir. Run it (go run ./cmd/genkinematics) after editing the URDF.
-package main
-
-import (
-	"bytes"
-	"encoding/binary"
-	"encoding/json"
-	"flag"
-	"fmt"
-	"math"
-	"os"
-	"path/filepath"
-	"sort"
-
-	"github.com/golang/geo/r3"
-	"go.viam.com/rdk/referenceframe"
-	"go.viam.com/rdk/spatialmath"
-
-	"fashionstar/internal/kinematics"
-)
-
-func main() {
-	dir := flag.String("dir", "internal/kinematics", "directory holding stararm102.urdf and meshes/")
-	flag.Parse()
-	b, err := generate(*dir)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "generate:", err)
-		os.Exit(1)
-	}
-	out := filepath.Join(*dir, "stararm102.json")
-	if err := os.WriteFile(out, b, 0o644); err != nil {
-		fmt.Fprintln(os.Stderr, "write:", err)
-		os.Exit(1)
-	}
-	fmt.Printf("wrote %s (%d bytes)\n", out, len(b))
-}
-```
-
-Then move `Generate` from `internal/kinematics/model.go` into this file as `generate(dir string)`, with these changes:
-- Read the URDF with `os.ReadFile(filepath.Join(dir, "stararm102.urdf"))` instead of the `URDF` embed, and pass `kinematics.ModelName` to `UnmarshalModelXML`.
-- Read each mesh with `os.ReadFile(filepath.Join(dir, "meshes", cfg.Links[i].ID+".stl"))` instead of `meshFS.ReadFile`. Keep the `continue` on error: frames without a mesh get no geometry.
-
-Move `stlBounds`, `round3` and `roundVec` over unchanged.
-
-- [ ] **Step 3: Trim `internal/kinematics/model.go`**
-
-Delete `URDF`, `meshFS`, `Generate`, `stlBounds`, `round3`, `roundVec`. Change the `"embed"` import to `_ "embed"`. Drop the now-unused imports (`bytes`, `encoding/binary`, `math`, `sort`, `r3`, `spatialmath`). Update the package comment: the JSON is generated by `cmd/genkinematics` from the URDF and meshes in this directory.
-
-- [ ] **Step 4: Verify**
-
-```bash
-go build ./... && go vet ./... && go test ./...
-go run ./cmd/genkinematics && git diff --exit-code internal/kinematics/stararm102.json
-go build -o bin/fashionstar ./cmd/module && ls -la bin/fashionstar
-```
-
-Expected: tests pass, including the moved one. Regenerating leaves `stararm102.json` byte-identical. The binary is about 5 MB smaller than a build of the previous commit.
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add -A
-git commit -m "Move kinematics generation into cmd/genkinematics; stop embedding STLs in the module"
-```
-
----
-
-### Task 8: meta.json and README
+### Task 7: meta.json and README
 
 **Files:**
 - Modify: `meta.json`, `README.md`, `DEVELOPER_GUIDE.md` (only if it mentions the handle sensor or debug commands)
@@ -875,14 +795,14 @@ git commit -m "Docs: gripper model, teleop example, darwin/arm64 build"
 
 ---
 
-### Task 9: Final verification
+### Task 8: Final verification
 
 - [ ] **Step 1: Full check and cross builds**
 
 ```bash
 gofmt -l . ; go vet ./... && go test ./...
-GOOS=linux GOARCH=arm64 go build -o /dev/null ./cmd/module && echo linux-arm64 ok
-CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -o /dev/null ./cmd/module && echo darwin-arm64 ok
+GOOS=linux GOARCH=arm64 go build -tags no_cgo -o /dev/null ./cmd/module && echo linux-arm64 ok
+CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -tags no_cgo -o /dev/null ./cmd/module && echo darwin-arm64 ok
 ```
 
 Expected: `gofmt -l` prints nothing; tests pass; both builds print `ok`.
