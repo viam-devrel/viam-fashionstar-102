@@ -132,27 +132,6 @@ func (b *Bus) Send(ctx context.Context, cmd byte, params []byte) error {
 	return b.send(cmd, params)
 }
 
-// SendRaw writes an already-encoded request frame (see EncodeRequest) with no reply expected.
-func (b *Bus) SendRaw(ctx context.Context, frame []byte) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if wait := b.gap - time.Since(b.lastTx); wait > 0 {
-		time.Sleep(wait)
-	}
-	if err := b.port.ResetInputBuffer(); err != nil {
-		return fmt.Errorf("flush: %w", err)
-	}
-	b.rx = b.rx[:0]
-	if _, err := b.port.Write(frame); err != nil {
-		return fmt.Errorf("write raw frame: %w", err)
-	}
-	b.lastTx = time.Now()
-	return nil
-}
-
 // Transact issues a request and waits for `want` replies carrying the same command code.
 func (b *Bus) Transact(ctx context.Context, cmd byte, params []byte, want int) ([]Frame, error) {
 	if err := ctx.Err(); err != nil {
