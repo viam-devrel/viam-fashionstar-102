@@ -53,7 +53,7 @@ All attributes:
 | `reset_multi_turn_on_start` | bool | `true` | Re-base any servo reporting more than half a turn from zero |
 | `timeout_ms` | int | `50` | Bus response timeout |
 | `motion` | string | `builtin` | Motion service used for `MoveToPosition` |
-| `read_only` | bool | `false` | Set for the 102-LD: motion methods fail fast with a clear error, `GetProperties` reports no Cartesian or manual-mode support, reads keep working |
+| `read_only` | bool | `false` | Set for the 102-LD: motion methods fail fast with a clear error, `GetProperties` reports no Cartesian or manual-mode support, `Stop` does nothing, `IsMoving` is always false, reads keep working |
 
 ### Behaviour
 
@@ -103,7 +103,7 @@ The URDF's joint limits (degrees): joint1 ±130, joint2 0..180, joint3 -180..0, 
 | `closed_deg` | float | `0` | Handle angle that reads as fully closed (0.0) |
 | `open_deg` | float | `90` | Handle angle that reads as fully open (1.0). Swap with `closed_deg` to invert |
 
-The defaults come from the spec sheet. Measure yours: squeeze the handle shut, run `{"command": "monitor"}` and note `angle_deg`, then do the same fully open.
+The defaults come from the spec sheet. Measure yours: squeeze the handle shut, run the gripper's `{"command": "monitor"}` and note `angle_deg`, then do the same fully open.
 
 `PercentOpen` returns the handle's opening from 0.0 to 1.0, clamped. The handle is a passive input, so `SetPercentOpen`, `Open` and `Grab` return an error. `Stop` does nothing and `IsMoving` is always false.
 
@@ -170,7 +170,7 @@ Joint-state teleop (copying joint angles rather than the pose) to a reBot B601 n
 ## Development
 
 ```sh
-go test ./...                                   # protocol, kinematics and config tests (no hardware)
+go test ./...                                   # unit tests (no hardware)
 go run ./cmd/busscan                            # read-only bus check against the arm
 viam module reload-local --part-id <part-id>    # build and hot-reload onto a local viam-server
 go run ./cmd/genkinematics                      # regenerate stararm102.json after editing the URDF
