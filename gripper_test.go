@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"strings"
 	"testing"
 
 	"go.viam.com/rdk/components/arm"
@@ -68,5 +69,16 @@ func TestGripperReadsThroughArm(t *testing.T) {
 	props, err := g.Properties(ctx, nil)
 	if err != nil || !props.PercentOpenSupported {
 		t.Fatalf("Properties = %+v, %v; want PercentOpenSupported", props, err)
+	}
+}
+
+func TestGripperReadsDirectFromArm(t *testing.T) {
+	s := &stararm102{cfg: settings{handleID: -1}} // no handle servo: handleMonitor errors before touching the bus
+	g := newHandleGripper(gripperName("g"), s, 0, 90)
+	if g.direct != s {
+		t.Fatal("gripper on an in-process stararm102 should read the bus directly")
+	}
+	if _, err := g.PercentOpen(context.Background(), nil); err == nil || !strings.Contains(err.Error(), "handle_servo_id") {
+		t.Fatalf("PercentOpen = %v; want the no-handle-servo error from the direct path", err)
 	}
 }
