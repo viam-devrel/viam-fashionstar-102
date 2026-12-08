@@ -48,14 +48,9 @@ var LinkNames = []string{"base_link", "link1", "link2", "link3", "link4", "link5
 // JointNames are the actuated joints in base-to-tool order; index i drives servo i.
 var JointNames = []string{"joint1", "joint2", "joint3", "joint4", "joint5", "joint6"}
 
-// Model builds the kinematic model from the embedded JSON. name becomes the model (and root
-// frame) name; empty means ModelName.
-func Model(name string) (referenceframe.Model, error) {
-	return ModelWithLimits(name, nil)
-}
-
-// ModelWithLimits is Model with the joints' [min, max] limits (degrees, base-to-tool order)
-// replaced by limitsDeg. nil keeps the embedded limits.
+// ModelWithLimits builds the kinematic model from the embedded JSON, with the joints'
+// [min, max] limits (degrees, base-to-tool order) replaced by limitsDeg. nil keeps the embedded
+// limits. An empty name means ModelName.
 func ModelWithLimits(name string, limitsDeg [][2]float64) (referenceframe.Model, error) {
 	if name == "" {
 		name = ModelName

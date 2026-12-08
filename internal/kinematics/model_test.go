@@ -19,7 +19,7 @@ func TestGeneratedJSONIsUpToDate(t *testing.T) {
 }
 
 func TestModel(t *testing.T) {
-	m, err := Model("")
+	m, err := ModelWithLimits("", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -25,8 +25,6 @@ import (
 // Stararm102 is the arm model.
 var Stararm102 = resource.NewModel("devrel", "fashionstar", "stararm102")
 
-var errUnimplemented = errors.New("unimplemented")
-
 func init() {
 	resource.RegisterComponent(arm.API, Stararm102,
 		resource.Registration[arm.Arm, Config]{
