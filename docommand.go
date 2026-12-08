@@ -48,11 +48,11 @@ func (s *stararm102) DoCommand(ctx context.Context, cmd map[string]interface{}) 
 	case "release":
 		return s.result(s.SetManualMode(ctx, true, 0, nil))
 	case "hold":
+		return s.result(s.SetManualMode(ctx, false, 0, nil))
+	case "damping":
 		if s.cfg.readOnly {
 			return nil, errReadOnly
 		}
-		return s.result(s.SetManualMode(ctx, false, 0, nil))
-	case "damping":
 		power := uint16(500)
 		if p, ok := cmd["power_mw"].(float64); ok && p >= 0 && p <= math.MaxUint16 {
 			power = uint16(p)
@@ -85,6 +85,9 @@ func (s *stararm102) DoCommand(ctx context.Context, cmd map[string]interface{}) 
 		}
 		return map[string]interface{}{"servos": answered}, nil
 	case "reset_multi_turn":
+		if s.cfg.readOnly {
+			return nil, errReadOnly // read_only arms re-base once at startup (reset_multi_turn_on_start)
+		}
 		if on, _ := s.ManualMode(ctx, nil); !on {
 			return nil, errors.New("reset_multi_turn needs the joints released first (command \"release\")")
 		}

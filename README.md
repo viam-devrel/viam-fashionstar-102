@@ -53,7 +53,7 @@ All attributes:
 | `reset_multi_turn_on_start` | bool | `true` | Re-base any servo reporting more than half a turn from zero |
 | `timeout_ms` | int | `50` | Bus response timeout |
 | `motion` | string | `builtin` | Motion service used for `MoveToPosition` |
-| `read_only` | bool | `false` | Set for the 102-LD: motion methods fail fast with a clear error, `GetProperties` reports no Cartesian or manual-mode support, `Stop` does nothing, `IsMoving` is always false, reads keep working |
+| `read_only` | bool | `false` | Set for the 102-LD: motion methods, manual mode and the `release`, `hold`, `damping` and `reset_multi_turn` commands fail fast with a clear error, `GetProperties` reports no Cartesian or manual-mode support, `Stop` does nothing, `IsMoving` is always false, reads keep working. Multi-turn angles are still re-based at startup |
 
 ### Behaviour
 

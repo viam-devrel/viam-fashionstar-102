@@ -526,6 +526,9 @@ func (s *stararm102) exitManual() {
 // SetManualMode releases the joints so the arm can be guided by hand (true) or holds them
 // where they are (false). A positive enabledFor re-engages the servos when it elapses.
 func (s *stararm102) SetManualMode(ctx context.Context, manualMode bool, enabledFor time.Duration, extra map[string]interface{}) error {
+	if s.cfg.readOnly {
+		return errReadOnly // already limp; any hold would latch the LD servos' executing bit
+	}
 	s.opMgr.CancelRunning(ctx)
 	s.moveMu.Lock()
 	defer s.moveMu.Unlock()
