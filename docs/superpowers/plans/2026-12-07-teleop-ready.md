@@ -39,7 +39,8 @@ go get go.viam.com/rdk@v1.19.0-rc0 && go mod tidy
 
 - [ ] **Step 2: Always build with `no_cgo`**
 
-In `Makefile`, change the second line from `GO_BUILD_FLAGS :=` to `GO_BUILD_FLAGS := -tags no_cgo`.
+In `Makefile`, change the top-level line `GO_BUILD_FLAGS :=` (line 3; line 1 is blank and line 2 is
+`GO_BUILD_ENV :=`, which stays as it is) to `GO_BUILD_FLAGS := -tags no_cgo`.
 Delete the `GO_BUILD_FLAGS := -tags no_cgo` line inside the `ifeq ($(VIAM_TARGET_OS), windows)`
 block, because it is now redundant.
 
@@ -50,7 +51,7 @@ grep -E "go.viam.com/(rdk|api) " go.mod
 go build ./... && go vet ./... && go test ./...
 GOOS=linux GOARCH=arm64 go build -tags no_cgo -o /dev/null ./cmd/module && echo linux-arm64 ok
 CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -tags no_cgo -o /dev/null ./cmd/module && echo darwin-arm64 ok
-make bin/fashionstar && echo make ok
+make -B -n bin/fashionstar | grep -q -- '-tags no_cgo' && make -B bin/fashionstar && echo make ok
 ```
 
 Expected: `go.viam.com/rdk v1.19.0-rc0`, `go.viam.com/api v0.1.611`; build and vet clean; all tests
