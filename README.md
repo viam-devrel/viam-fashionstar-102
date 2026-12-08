@@ -13,15 +13,30 @@ Developed and tested on the **102-LD** (leader arm with a finger-ring handle). *
 
 ## Wiring and power
 
-1. Servo power: 12 V into the UC-01 (DC5521 barrel on the LD, XT30 on HD/FL). Without it the USB link enumerates but no servo answers.
-2. USB-C from the UC-01 to the host. On Linux it appears as `/dev/ttyUSB*`; use the stable path `/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0`. Plugging in 12 V can re-enumerate the adapter, so prefer the by-id path.
-3. The viam-server user needs access to the port (`dialout` group on Debian/Ubuntu).
+You need:
 
-Check the bus without Viam:
+- **A 12 V DC supply.** The 102-LD takes it through a DC5521 barrel jack (5.5 × 2.1 mm) and needs at least 2 A. The motorized 102-HD and 102-FL take it through an XT30 connector and need about 10 A. An undersized supply browns out under load, and the brownout reads as a servo fault. Check the UC-01's label or Fashion Star's wiki for the barrel polarity before you plug it in.
+- **The UC-01 adapter** that ships with the arm. It is a CH340 USB-serial chip with the servo bus on one side. The servos are already daisy-chained to it, so there is no other wiring.
+- **A USB-C cable** from the UC-01 to the host.
 
-```sh
-go run ./cmd/busscan -port /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0
-```
+Steps:
+
+1. Set the UC-01's TTL voltage switch to match the servos.
+2. Connect the 12 V supply **before** you start viam-server. Without power, the USB link still comes up but no servo answers. Plugging power in can also make the adapter reconnect under a new device name.
+3. Connect USB and find the port:
+   - **Linux:** `/dev/ttyUSB*`. Use a stable path in `serial_path`. With one adapter, `/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0` works. CH340 chips have no serial number, though, so two of them (say a leader and a follower) get the **same** by-id path. In that case use `/dev/serial/by-path/...` instead, which is tied to the physical USB port. The viam-server user needs access to the port: on Debian/Ubuntu, add it to the `dialout` group.
+   - **macOS:** run `ls /dev/cu.usbserial-*` and use that path. Recent macOS includes a CH340 driver. If no port appears, install WCH's CH34x driver.
+4. Check the bus. Once the arm is configured, `{"command": "ping"}` on the arm should list servos 0 through 6, and the startup log prints each servo's voltage, which should be about 12 V. From a source checkout you can also check without Viam: `go run ./cmd/busscan -port <serial_path>`.
+
+### Troubleshooting
+
+| Message | Cause and fix |
+|---|---|
+| `open <path> at 1000000 baud: ...` | Wrong `serial_path`, the port is in use by another program, or (on Linux) the viam-server user is not in `dialout` |
+| `servo(s) [...] did not answer at 1000000 baud; check the 12 V supply and the bus cable` | No 12 V, the UC-01 voltage switch is set wrong, or the adapter reconnected under a new name after power was applied. Restart the module once power is on |
+| `sync monitor: N of 6 servos answered` while running | Loose bus cable, or a brownout from an undersized supply |
+| `joint N is at ... deg, outside its limits` (warning at startup) | The joint really is past the URDF limit, or it needs `joint_offsets_deg` / `joint_directions` / `joint_limits_deg` |
+| `move did not start: ...` | A 102-LD was driven without `read_only: true`. Its servos cannot move. Set `read_only: true` |
 
 ## Arm
 
