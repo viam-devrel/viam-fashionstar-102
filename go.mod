@@ -6,7 +6,7 @@ require (
 	github.com/golang/geo v0.0.0-20230421003525-6adc56603217
 	go.bug.st/serial v1.8.0
 	go.viam.com/api v0.1.611
-	go.viam.com/rdk v1.19.0-rc0
+	go.viam.com/rdk v1.19.0
 )
 
 require (
@@ -229,4 +229,6 @@ require (
 	gorgonia.org/vecf32 v0.9.0 // indirect
 	gorgonia.org/vecf64 v0.9.0 // indirect
 	nhooyr.io/websocket v1.8.7 // indirect
+	periph.io/x/conn/v3 v3.7.0 // indirect
+	periph.io/x/host/v3 v3.8.1 // indirect
 )
